@@ -29,4 +29,8 @@ public class HistoricoVenda {
     @ManyToOne
     @JoinColumn(name = "estabelecimento_cnpj")
     private Estabelecimento estabelecimento;
+
+    @ManyToOne
+    @JoinColumn(name = "produto_id")
+    private Produto produto;
 }
