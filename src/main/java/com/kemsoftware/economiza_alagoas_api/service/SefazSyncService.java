@@ -25,6 +25,8 @@ import java.security.cert.X509Certificate;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Arrays;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -35,7 +37,7 @@ public class SefazSyncService {
     private final EstabelecimentoRepository estabelecimentoRepository;
     private final HistoricoVendaRepository historicoVendaRepository;
 
-    // Os Endereços e Senhas
+    // 2. Os Endereços e Senhas
     private RestTemplate restTemplate;
     private final String apiUrl = "http://api.sefaz.al.gov.br/sfz-economiza-alagoas-api/api/public/produto/pesquisa";
     private final String appToken = "6dc6ee2d98cb323f1337b5df4d01fb754be6b95b";
@@ -65,8 +67,8 @@ public class SefazSyncService {
             e.printStackTrace();
         }
     }
-    // 5. O Agendador e a Lógica Principal
 
+    // 5. O Agendador e a Lógica Principal
     @Scheduled(fixedDelay = 60000) // Roda a cada 60 segundos
     public void buscarPrecosSefaz() {
         System.out.println("🤖 [ROBÔ] Conectando na API real da SEFAZ...");
@@ -78,87 +80,104 @@ public class SefazSyncService {
             headers.set("AppToken", appToken);
 
             // B. Preparar a Pergunta
-            String corpoRequisicao = """
-                    {
-                      "produto": {
-                        "descricao": "DIPIRONA"
-                      },
-                      "estabelecimento": {
-                        "municipio": {
-                          "codigoIBGE": 2704302
-                        }
-                      },
-                      "dias": 3
-                    }
-                    """;
-
-            HttpEntity<String> request = new HttpEntity<>(corpoRequisicao, headers);
-
-            // C. Disparar a requisição POST
-            ResponseEntity<SefazResponseDTO> response = restTemplate.postForEntity(
-                    apiUrl,
-                    request,
-                    SefazResponseDTO.class
+            // 1. A nossa "Lista de Compras" inteligente
+            List<String> remediosParaMonitorar = Arrays.asList(
+                    "DIPIRONA",
+                    "PARACETAMOL",
+                    "LOSARTANA",
+                    "AMOXICILINA",
+                    "IBUPROFENO",
+                    "ONDANSETRONA"
             );
 
-            // D. Processar a Resposta e Salvar no Banco
-            if (response.getBody() != null && response.getBody().getConteudo() != null) {
-                System.out.println("✅ Sucesso! O governo devolveu " + response.getBody().getConteudo().size() + " notas fiscais.");
+            // 2. O laço que vai varrer cada remédio da lista
+            for (String remedioAtual : remediosParaMonitorar) {
+                System.out.println("---------------------------------------------------");
+                System.out.println("🔍 Iniciando busca de dados para: " + remedioAtual);
 
-                for (SefazResponseDTO.SefazItemDTO item : response.getBody().getConteudo()) {
+                // B. Preparar a Pergunta (Substituindo o %s pelo nome do remédio atual)
+                String corpoRequisicao = """
+                        {
+                          "produto": {
+                            "descricao": "%s"
+                          },
+                          "estabelecimento": {
+                            "municipio": {
+                              "codigoIBGE": 2704302
+                            }
+                          },
+                          "dias": 3
+                        }
+                        """.formatted(remedioAtual);
 
-                    // 1. Salvar Farmácia  ou atualizar farmacia (Upsert)
+                HttpEntity<String> request = new HttpEntity<>(corpoRequisicao, headers);
 
-                    Estabelecimento farmacia = estabelecimentoRepository.findById(item.getEstabelecimento().getCnpj())
-                            .orElseGet(() -> new Estabelecimento());
+                try {
+                    // C. Disparar a requisição
+                    ResponseEntity<SefazResponseDTO> response = restTemplate.postForEntity(apiUrl, request, SefazResponseDTO.class);
 
-                    farmacia.setCnpj(item.getEstabelecimento().getCnpj());
-                    farmacia.setRazaoSocial(item.getEstabelecimento().getRazaoSocial());
-                    farmacia.setNomeFantasia(item.getEstabelecimento().getNomeFantasia());
-                    farmacia.setTelefone(item.getEstabelecimento().getTelefone());
+                    // D. Processar e Salvar no Banco (Com Upsert)
+                    if (response.getBody() != null && response.getBody().getConteudo() != null) {
+                        System.out.println("✅ " + response.getBody().getConteudo().size() + " notas encontradas para " + remedioAtual);
 
-                    if(item.getEstabelecimento().getEndereco() != null) {
-                        farmacia.setLogradouro(item.getEstabelecimento().getEndereco().getNomeLogradouro());
-                        farmacia.setBairro(item.getEstabelecimento().getEndereco().getBairro());
-                        farmacia.setCodigoIbge(item.getEstabelecimento().getEndereco().getCodigoIBGE());
-                        farmacia.setLatitude(item.getEstabelecimento().getEndereco().getLatitude());
-                        farmacia.setLongitude(item.getEstabelecimento().getEndereco().getLongitude());
+                        for (SefazResponseDTO.SefazItemDTO item : response.getBody().getConteudo()) {
+
+                            // Upsert da Farmácia
+                            Estabelecimento farmacia = estabelecimentoRepository.findById(item.getEstabelecimento().getCnpj())
+                                    .orElseGet(() -> new Estabelecimento());
+
+                            farmacia.setCnpj(item.getEstabelecimento().getCnpj());
+                            farmacia.setRazaoSocial(item.getEstabelecimento().getRazaoSocial());
+                            farmacia.setNomeFantasia(item.getEstabelecimento().getNomeFantasia());
+                            farmacia.setTelefone(item.getEstabelecimento().getTelefone());
+
+                            if(item.getEstabelecimento().getEndereco() != null) {
+                                farmacia.setLogradouro(item.getEstabelecimento().getEndereco().getNomeLogradouro());
+                                farmacia.setBairro(item.getEstabelecimento().getEndereco().getBairro());
+                                farmacia.setCodigoIbge(item.getEstabelecimento().getEndereco().getCodigoIBGE());
+                                farmacia.setLatitude(item.getEstabelecimento().getEndereco().getLatitude());
+                                farmacia.setLongitude(item.getEstabelecimento().getEndereco().getLongitude());
+                            }
+                            farmacia = estabelecimentoRepository.save(farmacia);
+
+                            // Upsert do Produto
+                            Produto remedio = produtoRepository.findByGtin(item.getProduto().getGtin())
+                                    .orElseGet(() -> new Produto());
+
+                            remedio.setGtin(item.getProduto().getGtin());
+                            remedio.setDescricaoSefaz(item.getProduto().getDescricaoSefaz());
+                            remedio.setNcm(item.getProduto().getNcm());
+                            remedio.setGpc(item.getProduto().getGpc());
+                            remedio = produtoRepository.save(remedio);
+
+                            // Salvar Histórico
+                            HistoricoVenda venda = new HistoricoVenda();
+                            venda.setValorVenda(item.getProduto().getVenda().getValorVenda());
+
+                            Instant instant = Instant.parse(item.getProduto().getVenda().getDataVenda());
+                            LocalDateTime dataVenda = LocalDateTime.ofInstant(instant, ZoneId.systemDefault());
+                            venda.setDataVenda(dataVenda);
+
+                            venda.setEstabelecimento(farmacia);
+                            venda.setProduto(remedio);
+
+                            historicoVendaRepository.save(venda);
+                        }
                     }
 
-                    farmacia = estabelecimentoRepository.save(farmacia);
+                    // Pausa de 2 segundos antes de buscar o próximo remédio para proteger o servidor do Governo
+                    Thread.sleep(2000);
 
-                    // 2. Salvar ou Atualizar Produto (Upsert)
-                    // Busca pelo código de barras, pois o ID principal é um UUID
-                    Produto remedio = produtoRepository.findByGtin(item.getProduto().getGtin())
-                                    .orElseGet(()-> new Produto());
-
-                    remedio.setGtin(item.getProduto().getGtin());
-                    remedio.setDescricaoSefaz(item.getProduto().getDescricaoSefaz());
-                    remedio.setNcm(item.getProduto().getNcm());
-                    remedio.setGpc(item.getProduto().getGpc());
-
-                    remedio = produtoRepository.save(remedio);
-
-                    // 3. Salvar Histórico de Venda (Sempre novo)
-                    // Como a Chave Primária é um Long gerado automaticamente, é só instanciar e salvar
-                    HistoricoVenda venda = new HistoricoVenda();
-                    venda.setValorVenda(item.getProduto().getVenda().getValorVenda());
-
-                    Instant instant = Instant.parse(item.getProduto().getVenda().getDataVenda());
-                    LocalDateTime dataVenda = LocalDateTime.ofInstant(instant, ZoneId.systemDefault());
-                    venda.setDataVenda(dataVenda);
-
-                    venda.setEstabelecimento(farmacia);
-                    venda.setProduto(remedio);
-
-                    historicoVendaRepository.save(venda);
+                } catch (Exception e) {
+                    System.out.println("❌ Erro ao processar " + remedioAtual + ": " + e.getMessage());
                 }
-
-                System.out.println("💾 Todos os dados da DIPIRONA foram salvos/atualizados sem duplicações!");
             }
 
+            System.out.println("🏁 Varredura completa finalizada!");
+
         } catch (Exception e) {
-            System.out.println("❌ Erro ao buscar dados na SEFAZ: " + e.getMessage());
+            // Este catch faltava no seu código para fechar o bloco do robô com segurança!
+            System.out.println("❌ Erro crítico na execução geral do robô: " + e.getMessage());
         }
     }
 }
