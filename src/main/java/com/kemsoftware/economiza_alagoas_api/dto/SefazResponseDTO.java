@@ -1,6 +1,5 @@
 package com.kemsoftware.economiza_alagoas_api.dto;
 
-import com.kemsoftware.economiza_alagoas_api.model.Estabelecimento;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -46,6 +45,7 @@ public class SefazResponseDTO {
 
     @Data
     public static class EnderecoDTO{
+        private String nomeLogradouro;
         private String bairro;
         private String codigoIBGE;
         private double latitude;

@@ -107,32 +107,40 @@ public class SefazSyncService {
 
                 for (SefazResponseDTO.SefazItemDTO item : response.getBody().getConteudo()) {
 
-                    // 1. Salvar Farmácia
-                    Estabelecimento farmacia = new Estabelecimento();
+                    // 1. Salvar Farmácia  ou atualizar farmacia (Upsert)
+
+                    Estabelecimento farmacia = estabelecimentoRepository.findById(item.getEstabelecimento().getCnpj())
+                            .orElseGet(() -> new Estabelecimento());
+
                     farmacia.setCnpj(item.getEstabelecimento().getCnpj());
                     farmacia.setRazaoSocial(item.getEstabelecimento().getRazaoSocial());
                     farmacia.setNomeFantasia(item.getEstabelecimento().getNomeFantasia());
                     farmacia.setTelefone(item.getEstabelecimento().getTelefone());
 
                     if(item.getEstabelecimento().getEndereco() != null) {
+                        farmacia.setLogradouro(item.getEstabelecimento().getEndereco().getNomeLogradouro());
                         farmacia.setBairro(item.getEstabelecimento().getEndereco().getBairro());
                         farmacia.setCodigoIbge(item.getEstabelecimento().getEndereco().getCodigoIBGE());
                         farmacia.setLatitude(item.getEstabelecimento().getEndereco().getLatitude());
                         farmacia.setLongitude(item.getEstabelecimento().getEndereco().getLongitude());
                     }
 
-                    estabelecimentoRepository.save(farmacia);
+                    farmacia = estabelecimentoRepository.save(farmacia);
 
-                    // 2. Salvar Produto (Remédio)
-                    Produto remedio = new Produto();
+                    // 2. Salvar ou Atualizar Produto (Upsert)
+                    // Busca pelo código de barras, pois o ID principal é um UUID
+                    Produto remedio = produtoRepository.findByGtin(item.getProduto().getGtin())
+                                    .orElseGet(()-> new Produto());
+
                     remedio.setGtin(item.getProduto().getGtin());
                     remedio.setDescricaoSefaz(item.getProduto().getDescricaoSefaz());
                     remedio.setNcm(item.getProduto().getNcm());
                     remedio.setGpc(item.getProduto().getGpc());
 
-                    produtoRepository.save(remedio);
+                    remedio = produtoRepository.save(remedio);
 
-                    // 3. Salvar Histórico (A ponte)
+                    // 3. Salvar Histórico de Venda (Sempre novo)
+                    // Como a Chave Primária é um Long gerado automaticamente, é só instanciar e salvar
                     HistoricoVenda venda = new HistoricoVenda();
                     venda.setValorVenda(item.getProduto().getVenda().getValorVenda());
 
@@ -146,7 +154,7 @@ public class SefazSyncService {
                     historicoVendaRepository.save(venda);
                 }
 
-                System.out.println("💾 Todos os dados reais foram salvos no PostgreSQL!");
+                System.out.println("💾 Todos os dados da DIPIRONA foram salvos/atualizados sem duplicações!");
             }
 
         } catch (Exception e) {
