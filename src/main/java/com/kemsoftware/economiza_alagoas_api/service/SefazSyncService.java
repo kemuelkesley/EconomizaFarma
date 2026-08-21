@@ -69,7 +69,7 @@ public class SefazSyncService {
     }
 
     // 5. O Agendador e a Lógica Principal
-    @Scheduled(fixedDelay = 60000) // Roda a cada 60 segundos
+    //@Scheduled(fixedDelay = 60000) // Roda a cada 60 segundos
     public void buscarPrecosSefaz() {
         System.out.println("🤖 [ROBÔ] Conectando na API real da SEFAZ...");
 
