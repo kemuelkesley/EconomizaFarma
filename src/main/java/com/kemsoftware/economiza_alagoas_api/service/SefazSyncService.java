@@ -11,6 +11,7 @@ import com.kemsoftware.economiza_alagoas_api.repository.MedicamentoMonitoradoRep
 import com.kemsoftware.economiza_alagoas_api.repository.ProdutoRepository;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -44,7 +45,9 @@ public class SefazSyncService {
     // 2. Os Endereços e Senhas
     private RestTemplate restTemplate;
     private final String apiUrl = "http://api.sefaz.al.gov.br/sfz-economiza-alagoas-api/api/public/produto/pesquisa";
-    private final String appToken = "6dc6ee2d98cb323f1337b5df4d01fb754be6b95b";
+
+    @Value("${sefaz.api.token}")
+    private String appToken;
 
     @PostConstruct
     public void prepararFerramentas(){
@@ -70,8 +73,8 @@ public class SefazSyncService {
         }
     }
 
-    // O relógio oficial do servidor: Roda religiosamente todos os dias às 02:00 da manhã
-    @Scheduled(cron = "0 0 2 * * *")
+    // O Robô : Roda todos os dias às 03:00 da manhã
+    @Scheduled(cron = "0 0 3 * * *", zone = "America/Maceio")
     public void buscarPrecosSefaz() {
         System.out.println("🤖 [ROBÔ] Acordando e conectando na API real da SEFAZ...");
 

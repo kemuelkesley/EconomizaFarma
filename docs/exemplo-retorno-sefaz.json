@@ -1,0 +1,43 @@
+{
+  "totalRegistros": 10345,
+  "totalPaginas": 11,
+  "pagina": 11,
+  "registrosPorPagina": 1000,
+  "registrosPagina": 345,
+  "primeiraPagina": false,
+  "ultimaPagina": true,
+  "conteudo": [
+    {
+      "produto": {
+        "codigo": "123456",
+        "descricao": "LEITE NA CAIXA 1L",
+        "descricaoSefaz": "",
+        "gtin": "7894600011622",
+        "ncm": 22021000,
+        "gpc": 0,
+        "unidadeMedida": "UN",
+        "venda": {
+          "dataVenda": "2018-10-11T13:51:47Z",
+          "valorDeclarado": 1.65,
+          "valorVenda": 1.57
+        }
+      },
+      "estabelecimento": {
+        "cnpj": "012345678901234",
+        "razaoSocial": "SUPERMERCADO SEFAZ",
+        "nomeFantasia": "SEFAZ/AL",
+        "telefone": "(82) 3355-6688",
+        "endereço": {
+          "nomeLogradouro": "AV FERNANDES LIMA",
+          "numeroImovel": "1500",
+          "bairro": "FAROL",
+          "cep": "57035000",
+          "codigoIBGE": "2704302",
+          "municipio": "MACEIO",
+          "latitude": -9.5478462,
+          "longitude": -35.7322543
+        }
+      }
+    }
+  ]
+}
