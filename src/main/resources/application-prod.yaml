@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: ${PROD_DB_URL}
+    username: ${PROD_DB_USER}
+    password: ${PROD_DB_PASS}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+
+sefaz:
+  api:
+    token: ${SEFAZ_TOKEN}
